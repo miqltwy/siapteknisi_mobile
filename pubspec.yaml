@@ -28,8 +28,14 @@ environment:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
+  http: ^1.6.0
+  shared_preferences: ^2.3.0
+  intl: ^0.19.0
+
   flutter:
     sdk: flutter
+  flutter_svg:
+
 
 
   # The following adds the Cupertino Icons font to your application.
@@ -61,6 +67,10 @@ flutter:
 
   assets:
     - lib/img/teknisi.png
+    - lib/img/hero.png
+    - lib/img/ava.png
+    - lib/img/bg.png
+    - lib/svg/bg.svg
 
   # To add assets to yousayar application, add an assets section, like this:
   # assets:

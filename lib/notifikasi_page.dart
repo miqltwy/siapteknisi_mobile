@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'pesanan.dart';
-import 'riwayat_page.dart';
-import 'halamantambah.dart';
-import 'next_screen.dart'; // ✅ tambahkan import ini
+import 'package:untitled1/api/pesanan_service.dart';
+import 'package:untitled1/models/model_notifikasi.dart';
 
 class NotifikasiPage extends StatefulWidget {
   const NotifikasiPage({super.key});
@@ -11,144 +9,137 @@ class NotifikasiPage extends StatefulWidget {
   State<NotifikasiPage> createState() => _NotifikasiPageState();
 }
 
-// Model data sederhana
-class _NotifItem {
-  final String role;
-  final String name;
-  final String subtitle;
-  _NotifItem({
-    required this.role,
-    required this.name,
-    required this.subtitle,
-  });
-}
-
 class _NotifikasiPageState extends State<NotifikasiPage> {
-  int _selectedIndex = 2;
+  final PesananService _apiService = PesananService();
+  late Future<List<Notifikasi>> _futureNotifikasi;
 
-  final List<_NotifItem> _terbaru = [
-    _NotifItem(
-      role: 'Teknisi',
-      name: 'Douglas Arifin',
-      subtitle: 'Laporan hasil perbaikan dari teknisi',
-    ),
-    _NotifItem(
-      role: 'Admin',
-      name: 'Admin Kominfo',
-      subtitle: 'Estimasi perbaikan jaringan',
-    ),
-    _NotifItem(
-      role: 'Teknisi',
-      name: 'Douglas Arifin',
-      subtitle: 'Laporan hasil perbaikan dari teknisi',
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
 
-  final List<_NotifItem> _dibaca = [
-    _NotifItem(
-      role: 'Teknisi',
-      name: 'Douglas Arifin',
-      subtitle: 'Laporan hasil perbaikan dari teknisi',
-    ),
-  ];
+  void _loadData() {
+    _futureNotifikasi = _apiService.getNotifikasiList();
+  }
 
-  // ==== NAVIGASI BOTTOM BAR ====
-  void _onItemTapped(int index) {
-    setState(() => _selectedIndex = index);
-
-    if (index == 0) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const PesananPage()),
-      );
-    } else if (index == 1) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const RiwayatPage()),
-      );
-    } else if (index == 3) {
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Logout'),
-          content: const Text('Yakin ingin keluar?'),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Batal')),
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop(); // tutup dialog
-                // 🔥 langsung arahkan ke halaman login dan hapus semua halaman sebelumnya
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const NextScreen()),
-                      (route) => false,
-                );
-              },
-              child: const Text('Ya'),
-            ),
-          ],
-        ),
-      );
+  Future<void> _refresh() async {
+    setState(() {
+      _loadData();
+    });
+    // Tunggu future selesai agar loading indicator behavior benar
+    try {
+      await _futureNotifikasi;
+    } catch (e) {
+      debugPrint("Refresh error: $e");
     }
   }
 
-  // ==== FORMAT TANGGAL / JAM ====
-  String _formatNow() {
-    final now = DateTime.now();
+  String _formatDate(DateTime date) {
     const hari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
     const bulan = [
       'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
       'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
     ];
-    final namaHari = hari[(now.weekday - 1) % 7];
-    final namaBulan = bulan[now.month - 1];
+    final namaHari = hari[(date.weekday - 1) % 7];
+    final namaBulan = bulan[date.month - 1];
     String two(int n) => n < 10 ? '0$n' : '$n';
-    final jam = '${two(now.hour)}:${two(now.minute)}';
-    return '$namaHari, ${two(now.day)} $namaBulan ${now.year} • $jam WIB';
+    final jam = '${two(date.hour)}:${two(date.minute)}';
+
+    return '$namaHari, ${two(date.day)} $namaBulan ${date.year} • $jam WIB';
+  }
+
+  String _formatDateTile(DateTime date) {
+    const hari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+    const bulan = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+    ];
+    String two(int n) => n < 10 ? '0$n' : '$n';
+    final h = hari[(date.weekday - 1) % 7];
+    final b = bulan[date.month - 1];
+    final jam = '${two(date.hour)}:${two(date.minute)}';
+    return '$h, ${two(date.day)} $b ${date.year} · $jam';
+  }
+
+  // === LOGIKA PENTING: MARK READ & SHOW DETAIL ===
+  void _markAsReadAndShowDetail(Notifikasi item) async {
+    final status = item.status.toLowerCase();
+    // Cek apakah status termasuk 'baru', 'unread', atau 'belum dibaca'
+    final isUnread = status.contains('baru') ||
+        status.contains('unread') ||
+        status.contains('belum');
+
+    if (isUnread) {
+      // Panggil API untuk update status di database
+      await _apiService.markNotifikasiRead(item.id);
+      // Refresh UI agar pindah ke 'Sudah Dibaca'
+      if (mounted) {
+        _refresh();
+      }
+    }
+
+    if (mounted) {
+      _showDetailCard(item);
+    }
   }
 
   // ==== POPUP DETAIL NOTIF ====
-  Future<void> _showDetailCard(_NotifItem item, {bool alreadyRead = false}) async {
-    final waktu = _formatNow();
-    return showDialog(
+  void _showDetailCard(Notifikasi item) {
+    final mq = MediaQuery.of(context);
+    final size = mq.size;
+    final textScale = mq.textScaler.scale(1.0).clamp(1.0, 1.2);
+    final waktu = _formatDate(item.waktuDibuat);
+
+    showDialog(
       context: context,
       barrierDismissible: true,
       builder: (ctx) {
         const cardColor = Color(0xFF819A91);
+        final dialogWidth = size.width.clamp(280.0, 520.0) * 0.88;
+        final labelFont = 16.0 * textScale;
+        final smallFont = 12.0 * textScale;
+        final bodyFont = 14.0 * textScale;
+
         return Center(
           child: Material(
             color: Colors.transparent,
             child: Container(
-              width: MediaQuery.of(ctx).size.width * 0.88,
+              width: dialogWidth,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: cardColor,
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.white.withOpacity(0.2),
+                    color: Colors.white.withAlpha(51), // Opacity 0.2
                     blurRadius: 14,
                     offset: const Offset(0, 6),
                   ),
                 ],
               ),
               child: Column(
-                mainAxisSize: MainAxisSize.min,
+                mainAxisSize: MainAxisSize.min, // Penting agar tidak overflow height
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Header: Icon & Judul
                   Row(
                     children: [
                       CircleAvatar(
                         radius: 24,
                         backgroundColor: Colors.black,
-                        child: Text(
-                          item.role,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 11,
+                        child: Padding(
+                          padding: const EdgeInsets.all(2.0),
+                          child: FittedBox(
+                            child: Text(
+                              item.pengirimRole,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 11,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -157,18 +148,18 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(item.name,
-                                style: const TextStyle(
+                            Text(item.judul,
+                                style: TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 16,
+                                  fontSize: labelFont,
                                 )),
                             const SizedBox(height: 2),
                             Text(
-                              item.role,
+                              item.pengirimRole,
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.9),
-                                fontSize: 12,
+                                color: Colors.white.withAlpha(230), // Opacity 0.9
+                                fontSize: smallFont,
                               ),
                             ),
                           ],
@@ -177,46 +168,59 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      item.subtitle,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        height: 1.35,
+
+                  // Body Pesan (Scrollable jika terlalu panjang untuk menghindari overflow)
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withAlpha(31), // Opacity 0.12
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          item.pesan,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: bodyFont,
+                            height: 1.35,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 12),
+
+                  // Footer: Waktu
                   Row(
                     children: [
-                      const Icon(Icons.access_time, size: 16, color: Colors.white),
+                      const Icon(Icons.access_time,
+                          size: 16, color: Colors.white),
                       const SizedBox(width: 6),
                       Text(
                         waktu,
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.95),
-                          fontSize: 12.5,
+                          color: Colors.white.withAlpha(242), // Opacity 0.95
+                          fontSize: 12.5 * textScale,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 14),
+
+                  // Tombol Tutup
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
                       onPressed: () => Navigator.of(ctx).pop(),
                       style: TextButton.styleFrom(
                         foregroundColor: Colors.white,
-                        backgroundColor: Colors.black.withOpacity(0.12),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        backgroundColor: Colors.black.withAlpha(31), // Opacity 0.12
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       child: const Text('Tutup'),
                     ),
@@ -230,150 +234,200 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
     );
   }
 
-  void _onTapTerbaru(int index) async {
-    final item = _terbaru[index];
-    await _showDetailCard(item, alreadyRead: false);
-    setState(() {
-      _terbaru.removeAt(index);
-      _dibaca.insert(0, item);
-    });
-  }
-
-  void _onTapSudahDibaca(int index) {
-    final item = _dibaca[index];
-    _showDetailCard(item, alreadyRead: true);
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFA7C1A8),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 36),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Notifikasi',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 16),
+    final mq = MediaQuery.of(context);
+    final shortest = mq.size.shortestSide;
+    final bottomSafe = mq.viewPadding.bottom;
+    final textScale = mq.textScaler.scale(1.0).clamp(1.0, 1.2);
+    final isSmallPhone = shortest < 360 || mq.size.height < 700;
+    final double topSafeMin = (mq.size.height * 0.06).clamp(32.0, 64.0);
 
-            const Text('Terbaru', style: TextStyle(fontSize: 16)),
-            const SizedBox(height: 10),
+    // Fix Overflow: Tambahkan padding bawah lebih besar
+    final double bottomContentPad = 24 + (bottomSafe > 0 ? bottomSafe * 0.8 : 20);
 
-            for (int i = 0; i < _terbaru.length; i++) ...[
-              _NotifTile(
-                role: _terbaru[i].role,
-                name: _terbaru[i].name,
-                subtitle: _terbaru[i].subtitle,
-                isRead: false,
-                onTap: () => _onTapTerbaru(i),
+    final double gapSmall = isSmallPhone ? 10 : 12;
+    final double sectionGap = isSmallPhone ? 14 : 18;
+    final double titleFont = 22.0 * textScale;
+    final double sectionFont = 16.0 * textScale;
+
+    return SafeArea(
+      minimum: EdgeInsets.only(top: topSafeMin),
+      child: RefreshIndicator(
+        onRefresh: _refresh,
+        child: FutureBuilder<List<Notifikasi>>(
+          future: _futureNotifikasi,
+          builder: (context, snapshot) {
+            // === KONDISI LOADING ===
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            // === KONDISI ERROR ===
+            if (snapshot.hasError) {
+              debugPrint('API Error: ${snapshot.error}');
+              return Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'Gagal memuat notifikasi:\n${snapshot.error}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.redAccent),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                        onPressed: _refresh, child: const Text('Coba Lagi'))
+                  ],
+                ),
+              );
+            }
+
+            final allNotif = snapshot.data ?? [];
+            final terbaru = <Notifikasi>[];
+            final dibaca = <Notifikasi>[];
+
+            // === LOGIKA FILTER (FIXED) ===
+            for (var n in allNotif) {
+              final s = n.status.toLowerCase();
+              // Logic: Jika mengandung 'read', 'sudah', atau 'dibaca', maka masuk LIST DIBACA
+              if (s.contains('read') || s.contains('sudah') || s == 'dibaca') {
+                dibaca.add(n);
+              }
+              // Logic: Jika mengandung 'baru', 'unread', atau 'belum', maka masuk LIST TERBARU
+              else if (s.contains('baru') || s.contains('unread') || s.contains('belum')) {
+                terbaru.add(n);
+              }
+              // Fallback: Jika status aneh, masukkan ke Terbaru agar user tetap lihat
+              else {
+                debugPrint('Fallback status: ${n.status} -> Masuk Terbaru');
+                terbaru.add(n);
+              }
+            }
+
+            // Urutkan agar yang tanggalnya paling baru ada di atas
+            terbaru.sort((a, b) => b.waktuDibuat.compareTo(a.waktuDibuat));
+            dibaca.sort((a, b) => b.waktuDibuat.compareTo(a.waktuDibuat));
+
+            // === KONDISI DATA KOSONG ===
+            if (terbaru.isEmpty && dibaca.isEmpty) {
+              return Center(
+                child: Text(
+                  "Belum ada notifikasi.",
+                  style: TextStyle(fontSize: 16 * textScale, color: Colors.grey),
+                ),
+              );
+            }
+
+            return SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(16, 16, 16, bottomContentPad),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Notifikasi',
+                    style: TextStyle(
+                        fontSize: titleFont, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // === LIST TERBARU ===
+                  if (terbaru.isNotEmpty) ...[
+                    Text('Terbaru (${terbaru.length})',
+                        style: TextStyle(fontSize: sectionFont, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 10),
+                    ...terbaru.map((item) => Padding(
+                      padding: EdgeInsets.only(bottom: gapSmall),
+                      child: _NotifTile(
+                        role: item.pengirimRole,
+                        name: item.judul,
+                        subtitle: item.pesan,
+                        isRead: false,
+                        timeString: _formatDateTile(item.waktuDibuat),
+                        // Saat diklik, tandai baca lalu refresh
+                        onTap: () => _markAsReadAndShowDetail(item),
+                        compact: isSmallPhone,
+                        textScale: textScale,
+                      ),
+                    )),
+                    SizedBox(height: sectionGap),
+                  ],
+
+                  // === LIST SUDAH DIBACA ===
+                  if (dibaca.isNotEmpty) ...[
+                    Text('Sudah dibaca',
+                        style: TextStyle(fontSize: sectionFont, color: Colors.grey[700])),
+                    const SizedBox(height: 10),
+                    ...dibaca.map((item) => Padding(
+                      padding: EdgeInsets.only(bottom: gapSmall),
+                      child: _NotifTile(
+                        role: item.pengirimRole,
+                        name: item.judul,
+                        subtitle: item.pesan,
+                        isRead: true,
+                        timeString: _formatDateTile(item.waktuDibuat),
+                        // Tidak perlu mark read lagi
+                        onTap: () => _showDetailCard(item),
+                        compact: isSmallPhone,
+                        textScale: textScale,
+                      ),
+                    )),
+                  ],
+                ],
               ),
-              const SizedBox(height: 12),
-            ],
-
-            const SizedBox(height: 18),
-            const Text('Sudah dibaca', style: TextStyle(fontSize: 16)),
-            const SizedBox(height: 10),
-
-            for (int i = 0; i < _dibaca.length; i++) ...[
-              _NotifTile(
-                role: _dibaca[i].role,
-                name: _dibaca[i].name,
-                subtitle: _dibaca[i].subtitle,
-                isRead: true,
-                onTap: () => _onTapSudahDibaca(i),
-              ),
-              const SizedBox(height: 12),
-            ],
-          ],
+            );
+          },
         ),
-      ),
-
-      bottomNavigationBar: BottomAppBar(
-        color: const Color(0xFF819A91),
-        child: SizedBox(
-          height: 60,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: <Widget>[
-              _buildNavItem(Icons.home, 'Beranda', 0),
-              _buildNavItem(Icons.history, 'Riwayat', 1),
-              _buildNavItem(Icons.notifications, 'Notifikasi', 2),
-              _buildNavItem(Icons.logout, 'Logout', 3),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem(IconData icon, String label, int index) {
-    final active = _selectedIndex == index;
-    return InkWell(
-      onTap: () => _onItemTapped(index),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, color: active ? Colors.white : Colors.black),
-          Text(
-            label,
-            style: TextStyle(
-              color: active ? Colors.white : Colors.black,
-              fontSize: 12,
-              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-        ],
       ),
     );
   }
 }
 
-// ================== TILE NOTIF ==================
+// ===== WIDGET TILE (Style Fixed) =====
 class _NotifTile extends StatelessWidget {
   final String role;
   final String name;
   final String subtitle;
   final bool isRead;
+  final String timeString;
   final VoidCallback? onTap;
+  final bool compact;
+  final double textScale;
 
   const _NotifTile({
     required this.role,
     required this.name,
     required this.subtitle,
     required this.isRead,
+    required this.timeString,
     this.onTap,
+    this.compact = false,
+    this.textScale = 1.0,
   });
-
-  String _formatNowTile() {
-    final now = DateTime.now();
-    const hari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-    const bulan = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
-    ];
-    String two(int n) => n < 10 ? '0$n' : '$n';
-    final h = hari[(now.weekday - 1) % 7];
-    final b = bulan[now.month - 1];
-    final jam = '${two(now.hour)}:${two(now.minute)}';
-    return '$h, ${two(now.day)} $b ${now.year} · $jam';
-  }
 
   @override
   Widget build(BuildContext context) {
-    final waktuKecil = _formatNowTile();
+    final pad = compact ? const EdgeInsets.all(10) : const EdgeInsets.all(12);
+    final nameFont = (compact ? 14.0 : 14.5) * textScale;
+    final timeFont = 11.5 * textScale;
+    final subtitleFont = 12.0 * textScale;
+
+    // Warna dasar
+    const baseColor = Color(0xFF819A91);
+    const readColor = Color(0xB3819A91); // Agak transparan untuk yg sudah dibaca
+
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: pad,
         decoration: BoxDecoration(
-          color: const Color(0xFF819A91),
+          color: isRead ? readColor : baseColor,
           borderRadius: BorderRadius.circular(8),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.1),
+              color: Colors.black.withAlpha(25),
               blurRadius: 6,
               offset: const Offset(0, 3),
             ),
@@ -383,17 +437,20 @@ class _NotifTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             CircleAvatar(
-              radius: 22,
+              radius: compact ? 20 : 22,
               backgroundColor: Colors.white24,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  role,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
+              child: Padding(
+                padding: const EdgeInsets.all(2.0),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    role,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12 * textScale,
+                    ),
                   ),
                 ),
               ),
@@ -409,20 +466,20 @@ class _NotifTile extends StatelessWidget {
                       Expanded(
                         child: Text(
                           name,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14.5,
+                            fontWeight: isRead ? FontWeight.w400 : FontWeight.w700,
+                            fontSize: nameFont,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        waktuKecil,
-                        style: const TextStyle(
+                        timeString,
+                        style: TextStyle(
                           color: Colors.white70,
-                          fontSize: 11.5,
+                          fontSize: timeFont,
                         ),
                       ),
                     ],
@@ -430,9 +487,11 @@ class _NotifTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.9),
-                      fontSize: 12,
+                      color: Colors.white.withAlpha(230),
+                      fontSize: subtitleFont,
                     ),
                   ),
                 ],

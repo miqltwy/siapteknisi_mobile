@@ -1,202 +1,263 @@
 import 'package:flutter/material.dart';
-import 'pesanan.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'beranda_page.dart';
 
-// === Custom clipper buat bikin lengkungan di atas warna merah ===
-class RedCurveClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    Path path = Path();
+// ✅ 1. TAMBAHKAN IMPORT UNTUK API SERVICE
+import 'api/auth_service.dart'; // Ganti jika nama file Anda berbeda
 
-    // mulai dari kiri atas
-    path.lineTo(0, 0);
-
-    // bikin lengkungan halus di atas (arah ke atas sedikit)
-    path.quadraticBezierTo(
-      size.width / 2, -40, // ubah -40 untuk atur tinggi lengkungan
-      size.width, 0,
-    );
-
-    // terus ke bawah dan nutup
-    path.lineTo(size.width, size.height);
-    path.lineTo(0, size.height);
-    path.close();
-
-    return path;
-  }
-
-  @override
-  bool shouldReclip(CustomClipper<Path> oldClipper) => false;
-}
-
-class NextScreen extends StatelessWidget {
+class NextScreen extends StatefulWidget {
   const NextScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      body: Stack(
-        children: [
-          // ===== Latar belakang hijau dan merah melengkung =====
-          Stack(
-            children: [
-              // hijau bagian atas
-              Container(
-                height: size.height,
-                color: Colors.green,
-              ),
-              // merah bagian bawah dengan lengkungan
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: ClipPath(
-                  clipper: RedCurveClipper(),
-                  child: Container(
-                    height: size.height * 0.5,
-                    color: Colors.red,
-                  ),
-                ),
-              ),
-            ],
-          ),
+  State<NextScreen> createState() => _NextScreenState();
+}
 
-          // ===== Konten di atas background =====
-          SingleChildScrollView(
-            child: Column(
-              children: [
-                // Selamat Datang
-                Container(
-                  width: size.width,
-                  margin: EdgeInsets.only(top: size.height * 0.1),
-                  padding: EdgeInsets.symmetric(horizontal: size.width * 0.08),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Selamat\nDatang!",
-                        style: TextStyle(
-                          fontSize: size.width * 0.09,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      SizedBox(height: size.height * 0.01),
-                      Text(
-                        "Silakan masuk untuk\nmengakses layanan teknisi Kominfo",
-                        style: TextStyle(
-                          fontSize: size.width * 0.04,
-                          color: Colors.white70,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+class _NextScreenState extends State<NextScreen> {
+  final TextEditingController _emailC = TextEditingController();
+  final TextEditingController _passC = TextEditingController();
+  bool _obscure = true;
 
-                SizedBox(height: size.height * 0.07),
+  // ✅ 2. TAMBAHKAN STATE UNTUK LOADING & INSTANCE API SERVICE
+  bool _isLoading = false;
+  final ApiService _apiService = ApiService();
 
-                // Kotak Login
-                Container(
-                  width: size.width * 0.85,
-                  padding: EdgeInsets.all(size.width * 0.05),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE6E9DB),
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black26,
-                        blurRadius: 6,
-                        offset: Offset(0, 2),
-                      )
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      // Email Field
-                      Container(
-                        margin: EdgeInsets.only(bottom: size.height * 0.02),
-                        padding: EdgeInsets.symmetric(horizontal: size.width * 0.04),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: Colors.grey.shade400),
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.email_outlined, color: Colors.grey),
-                            SizedBox(width: size.width * 0.02),
-                            const Expanded(
-                              child: TextField(
-                                decoration: InputDecoration(
-                                  hintText: "Masukkan email",
-                                  border: InputBorder.none,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+  @override
+  void dispose() {
+    _emailC.dispose();
+    _passC.dispose();
+    super.dispose();
+  }
 
-                      // Password Field
-                      Container(
-                        margin: EdgeInsets.only(bottom: size.height * 0.03),
-                        padding: EdgeInsets.symmetric(horizontal: size.width * 0.04),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: Colors.grey.shade400),
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.lock_outline, color: Colors.grey),
-                            SizedBox(width: size.width * 0.02),
-                            const Expanded(
-                              child: TextField(
-                                obscureText: true,
-                                decoration: InputDecoration(
-                                  hintText: "Masukkan password",
-                                  border: InputBorder.none,
-                                ),
-                              ),
-                            ),
-                            const Icon(Icons.visibility_off, color: Colors.grey),
-                          ],
-                        ),
-                      ),
+  // ✅ 3. BUAT FUNGSI UNTUK MENANGANI LOGIN
+  Future<void> _handleLogin() async {
+    // Validasi sederhana di sisi client
+    if (_emailC.text.isEmpty || _passC.text.isEmpty) {
+      _showError('Email dan password tidak boleh kosong.');
+      return;
+    }
 
-                      // Tombol Login
-                      InkWell(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const PesananPage()),
-                          );
-                        },
-                        child: Container(
-                          width: double.infinity,
-                          padding: EdgeInsets.symmetric(vertical: size.height * 0.015),
-                          decoration: BoxDecoration(
-                            color: Colors.green[800],
-                            borderRadius: BorderRadius.circular(30),
-                          ),
-                          child: Center(
-                            child: Text(
-                              "LOGIN",
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: size.width * 0.045,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+    // Tampilkan loading
+    setState(() => _isLoading = true);
 
-                SizedBox(height: size.height * 0.1),
-              ],
+    try {
+      // Panggil API service
+      final result = await _apiService.login(
+        _emailC.text.trim(),
+        _passC.text.trim(),
+      );
+
+      // Cek hasil
+      if (result['success']) {
+        // --- SUKSES ---
+        // Hentikan loading (meskipun akan segera pindah halaman)
+        if (mounted) setState(() => _isLoading = false);
+
+        // Navigasi ke BerandaPage (sesuai kode Anda sebelumnya)
+        if (mounted) {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(
+              builder: (_) => const BerandaPage(),
             ),
-          ),
-        ],
+                (route) => false,
+          );
+        }
+      } else {
+        // --- GAGAL ---
+        // Hentikan loading
+        if (mounted) setState(() => _isLoading = false);
+        // Tampilkan pesan error dari server
+        _showError(result['message']);
+      }
+    } catch (e) {
+      // --- ERROR JARINGAN / LAINNYA ---
+      if (mounted) setState(() => _isLoading = false);
+      _showError('Terjadi kesalahan. Periksa koneksi Anda.');
+    }
+  }
+
+  // ✅ 4. BUAT FUNGSI HELPER UNTUK MENAMPILKAN ERROR (SnackBar)
+  void _showError(String message) {
+    if (!mounted) return; // Cek jika widget masih ada di tree
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.redAccent,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // ===========================
+    // (SEMUA KODE UI ANDA YANG CANGGIH TETAP SAMA)
+    // ... (media query, warna, border, dll tidak saya ubah) ...
+    // ===========================
+    final mq = MediaQuery.of(context);
+    final size = mq.size;
+    final width = size.width;
+    final height = size.height;
+    final shortest = size.shortestSide;
+    final textScale = mq.textScaler;
+    final viewInsets = mq.viewInsets;
+    final safe = mq.viewPadding;
+    final isSmallPhone = shortest < 360 || height < 700;
+    final double topGap = (height * 0.18).clamp(64.0, 180.0);
+    final double dynamicBottom = (viewInsets.bottom > 0) ? (viewInsets.bottom + 12) : (safe.bottom + 12);
+    final double maxFormWidth = 480;
+    final double buttonHeight = isSmallPhone ? 44 : 50;
+    final double fieldVPad = isSmallPhone ? 12 : 16;
+    final double baseLabel = isSmallPhone ? 13 : 14;
+    final double labelFont = baseLabel * textScale.scale(1.0).clamp(1.0, 1.2);
+    const Color sage = Color(0xFF7D8C82);
+    const Color cream = Color(0xFFF1F0E8);
+    const Color borderColor = Color(0xFF7D8C82);
+    OutlineInputBorder borderStyle() => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(30),
+      borderSide: const BorderSide(color: borderColor, width: 1.5),
+    );
+
+    return GestureDetector(
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
+        resizeToAvoidBottomInset: true,
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: SvgPicture.asset(
+                'lib/svg/bg.svg',
+                fit: BoxFit.cover,
+              ),
+            ),
+            SafeArea(
+              minimum: EdgeInsets.only(top: topGap, bottom: 16),
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.only(
+                    left: 16,
+                    right: 16,
+                    top: 12,
+                    bottom: dynamicBottom,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxFormWidth),
+                    child: Container(
+                      width: width,
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+                      decoration: BoxDecoration(
+                        color: cream,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Colors.black12,
+                            blurRadius: 10,
+                            offset: Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // === Email ===
+                          TextField(
+                            controller: _emailC,
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.username, AutofillHints.email],
+                            decoration: InputDecoration(
+                              hintText: 'Masukkan email',
+                              hintStyle: const TextStyle(color: sage),
+                              prefixIcon: const Icon(Icons.mail_outline, color: sage),
+                              filled: true,
+                              fillColor: cream,
+                              contentPadding: EdgeInsets.symmetric(vertical: fieldVPad),
+                              enabledBorder: borderStyle(),
+                              focusedBorder: borderStyle(),
+                            ),
+                            style: TextStyle(fontSize: labelFont),
+                          ),
+                          const SizedBox(height: 14),
+
+                          // === Password ===
+                          TextField(
+                            controller: _passC,
+                            obscureText: _obscure,
+                            autofillHints: const [AutofillHints.password],
+                            decoration: InputDecoration(
+                              hintText: 'Masukkan password',
+                              hintStyle: const TextStyle(color: sage),
+                              prefixIcon: const Icon(Icons.lock_outline, color: sage),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscure
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  color: sage,
+                                ),
+                                onPressed: () => setState(() => _obscure = !_obscure),
+                              ),
+                              filled: true,
+                              fillColor: cream,
+                              contentPadding: EdgeInsets.symmetric(vertical: fieldVPad),
+                              enabledBorder: borderStyle(),
+                              focusedBorder: borderStyle(),
+                            ),
+                            style: TextStyle(fontSize: labelFont),
+                          ),
+                          const SizedBox(height: 22),
+
+                          // === Tombol LOGIN ===
+                          SizedBox(
+                            width: double.infinity,
+                            height: buttonHeight,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: sage,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                elevation: 0,
+                                visualDensity: isSmallPhone
+                                    ? const VisualDensity(horizontal: -1, vertical: -1)
+                                    : VisualDensity.standard,
+                              ),
+
+                              // ✅ 5. UPDATE ONPRESSED
+                              // Panggil _handleLogin
+                              // Nonaktifkan tombol saat _isLoading
+                              onPressed: _isLoading ? null : _handleLogin,
+
+                              // ✅ 6. UPDATE CHILD
+                              // Tampilkan loading indicator jika _isLoading
+                              child: _isLoading
+                                  ? const SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 3,
+                                ),
+                              )
+                                  : Text(
+                                'LOGIN',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                  letterSpacing: 1.0,
+                                  fontSize: labelFont,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

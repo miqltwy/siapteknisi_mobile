@@ -1,4 +1,6 @@
+# =======================================
 # Miscellaneous
+# =======================================
 *.class
 *.log
 *.pyc
@@ -12,26 +14,29 @@
 .swiftpm/
 migrate_working_dir/
 
-# IntelliJ related
+# =======================================
+# IntelliJ/Android Studio
+# =======================================
 *.iml
 *.ipr
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
+# if you want vscode settings in git, comment this out
+.vscode/
 
+# =======================================
 # Flutter/Dart/Pub related
+# =======================================
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
+.flutter-plugins
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
 /build/
-/coverage/
+coverage/
 
 # Symbolication related
 app.*.symbols
@@ -39,7 +44,73 @@ app.*.symbols
 # Obfuscation related
 app.*.map.json
 
-# Android Studio will place build artifacts here
-/android/app/debug
-/android/app/profile
-/android/app/release
+# =======================================
+# ANDROID
+# =======================================
+android/.gradle/
+android/local.properties
+android/key.properties
+android/key.jks
+android/captures/
+android/app/*.keystore
+android/app/*.jks
+
+# Gradle build
+android/app/debug/
+android/app/profile/
+android/app/release/
+android/build/
+
+# =======================================
+# iOS
+# =======================================
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/ephemeral/
+ios/Flutter/.last_build_id
+ios/Runner/GeneratedPluginRegistrant.*
+
+# Xcode user data
+ios/*.xcworkspace/
+ios/*.xcuserdata/
+
+# Build artifacts
+ios/build/
+
+# =======================================
+# macOS
+# =======================================
+macos/Pods/
+macos/Flutter/ephemeral/
+macos/*.xcworkspace/
+macos/*.xcuserdata/
+
+# =======================================
+# Windows
+# =======================================
+windows/flutter/ephemeral/
+
+# =======================================
+# Linux
+# =======================================
+linux/flutter/ephemeral/
+
+# =======================================
+# Web
+# =======================================
+web/.dart_tool/
+
+# =======================================
+# Firebase / Sensitive Keys
+# =======================================
+google-services.json
+GoogleService-Info.plist
+firebase_app_id_file.json
+serviceAccountKey.json
+
+# =======================================
+# Logs / Temp
+# =======================================
+*.tmp
+*.temp
+*.log
